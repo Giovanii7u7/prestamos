@@ -331,6 +331,11 @@ function renderClientLoan(root, loan, paid) {
     const total = Number(loan.total) || 0;
     const paidAmount = Number(loan.pa) || 0;
     const remaining = Math.max(0, total - paidAmount);
+    const balance = document.createElement('div');
+    balance.className = `client-balance ${paid ? 'paid' : 'pending'}`;
+    appendText(balance, 'span', 'client-balance-label', 'Lo que falta por pagar');
+    appendText(balance, 'strong', 'client-balance-value', money(remaining));
+    card.append(balance);
     const percent = total > 0 ? Math.min(100, Math.max(0, Math.round((paidAmount / total) * 100))) : 0;
     const progress = document.createElement('div');
     progress.className = 'progress';
@@ -342,7 +347,6 @@ function renderClientLoan(root, loan, paid) {
     moneyLine(card, 'Monto prestado', loan.principal);
     moneyLine(card, 'Total acordado', loan.total);
     moneyLine(card, 'Pagado', paidAmount);
-    if (!paid) moneyLine(card, 'Saldo pendiente', remaining);
 
     const highlights = document.createElement('div');
     highlights.className = 'client-highlights';

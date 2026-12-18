@@ -174,13 +174,53 @@ function fillSelect(select, items, placeholder) {
 
 function renderAdminLoans() {
   const root = byId('tab-loans');
+  const selectedFilter = byId('admin-loan-filter')?.value || 'all';
   root.replaceChildren();
-  appendText(root, 'h2', '', `Préstamos (${loans.length})`);
+  appendText(root, 'h2', '', 'Préstamos');
+  const filterToolbar = document.createElement('div');
+  filterToolbar.className = 'admin-loan-toolbar';
+  const filterLabel = document.createElement('label');
+  filterLabel.htmlFor = 'admin-loan-filter';
+  filterLabel.textContent = 'Mostrar:';
+  const filter = document.createElement('select');
+  filter.id = 'admin-loan-filter';
+  filter.append(
+    option('all', 'Mamá y Papá'),
+    option('mama', 'Mamá'),
+    option('papa', 'Papá')
+  );
+  filter.value = selectedFilter;
+  filter.addEventListener('change', renderAdminLoans);
+  filterToolbar.append(filterLabel, filter);
+  root.append(filterToolbar);
+
   if (!clients.length) {
     appendText(root, 'p', 'muted', 'Aún no hay cuentas de clientes. Cuando estén creadas, asígnales el perfil "client" para poder registrar sus préstamos.');
   }
   const clientById = new Map(clients.map((client) => [client.id, client.full_name]));
-  loans.forEach((loan) => {
+  const filteredLoans = loans.filter((loan) => {
+    if (selectedFilter === 'all') return true;
+    const clientName = clientById.get(loan.owner_id) || '';
+    return [loan.person, loan.name, clientName].some((name) => {
+      const normalizedName = String(name || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+      return normalizedName.includes(selectedFilter);
+    });
+  });
+  filteredLoans.sort((a, b) => {
+    const aHasBalance = a.active && Number(a.total) > Number(a.pa);
+    const bHasBalance = b.active && Number(b.total) > Number(b.pa);
+    if (aHasBalance !== bHasBalance) return aHasBalance ? -1 : 1;
+    return Number(b.id) - Number(a.id);
+  });
+
+  appendText(root, 'p', 'muted', `${filteredLoans.length} préstamo${filteredLoans.length === 1 ? '' : 's'}`);
+  if (!filteredLoans.length) {
+    appendText(root, 'p', 'muted', 'No hay préstamos para esta selección.');
+  }
+  filteredLoans.forEach((loan) => {
     const card = document.createElement('article');
     card.className = 'card';
     const header = document.createElement('div');

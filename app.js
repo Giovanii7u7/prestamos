@@ -224,6 +224,7 @@ function renderAdminLoans() {
   filteredLoans.forEach((loan) => {
     const card = document.createElement('article');
     card.className = 'card';
+    const remainingBalance = Math.max(0, Number(loan.total) - Number(loan.pa));
     const header = document.createElement('div');
     header.className = 'loan-title';
     const title = document.createElement('div');
@@ -235,8 +236,7 @@ function renderAdminLoans() {
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.textContent = 'Editar';
-    const balance = Math.max(0, Number(loan.total) - Number(loan.pa));
-    if (loan.active && balance > 0) {
+    if (loan.active && remainingBalance > 0) {
       const addPayment = document.createElement('button');
       addPayment.type = 'button';
       addPayment.className = 'btn-abonar';
@@ -253,6 +253,14 @@ function renderAdminLoans() {
     header.append(actions);
     card.append(header);
 
+    if (loan.active && remainingBalance > 0) {
+      const balanceHighlight = document.createElement('div');
+      balanceHighlight.className = 'admin-loan-balance';
+      appendText(balanceHighlight, 'span', 'admin-loan-balance-label', 'Pendiente');
+      appendText(balanceHighlight, 'strong', 'admin-loan-balance-value', money(remainingBalance));
+      card.append(balanceHighlight);
+    }
+
     const percent = loan.total > 0 ? Math.min(100, Math.round((loan.pa / loan.total) * 100)) : 0;
     const progress = document.createElement('div');
     progress.className = 'progress';
@@ -262,7 +270,6 @@ function renderAdminLoans() {
     card.append(progress);
     appendText(card, 'p', 'money', `${money(loan.pa)} cobrado · ${percent}%`);
     moneyLine(card, 'Prestado', loan.principal);
-    moneyLine(card, 'Pendiente', Math.max(0, loan.total - loan.pa));
     appendText(card, 'p', 'muted', `Total / interés: ${money(loan.total)} / ${loan.pct}%`);
     moneyLine(card, 'Pago semanal', loan.wp);
     appendText(card, 'p', 'muted', `Inicio: ${dateText(loan.sd)} · Semanas pagadas: ${loan.pw}/${loan.wt}`);
@@ -558,8 +565,22 @@ async function submitQuickPayment(event) {
 
     byId('quick-payment-dialog').close();
     quickPaymentLoanId = null;
-    setAdminMessage(`Abono de ${money(amount)} registrado para el préstamo #${loan.id}.`, 'success');
-    await refreshAdminData();
+    const refreshed = await refreshAdminData();
+    if (!refreshed) {
+      setAdminMessage(
+        `El abono se registró, pero no se pudo actualizar la lista. Recarga para ver el saldo del préstamo #${loan.id}.`,
+        'error'
+      );
+      return;
+    }
+    const updatedLoan = loans.find((item) => item.id === loan.id);
+    const updatedBalance = updatedLoan
+      ? Math.max(0, Number(updatedLoan.total) - Number(updatedLoan.pa))
+      : 0;
+    setAdminMessage(
+      `Abono de ${money(amount)} registrado. Pendiente en préstamo #${loan.id}: ${money(updatedBalance)}.`,
+      'success'
+    );
   } catch (error) {
     message(byId('quick-payment-message'), error.message || 'No se pudo conectar para registrar el abono.');
   } finally {
@@ -574,8 +595,10 @@ function setAdminMessage(text, kind = 'error') {
 async function refreshAdminData() {
   try {
     await loadAdminData();
+    return true;
   } catch (error) {
     setAdminMessage(error.message || 'No se pudieron actualizar los datos.');
+    return false;
   }
 }
 

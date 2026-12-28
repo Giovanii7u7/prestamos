@@ -20,6 +20,11 @@ const money = (value) => new Intl.NumberFormat('es-MX', {
   currency: 'MXN',
   maximumFractionDigits: 2
 }).format(Number(value) || 0);
+const remainingBalance = (loan) => Math.max(0, Number(loan.total) - Number(loan.pa));
+const hasOutstandingBalance = (loan) => Boolean(loan.active) && remainingBalance(loan) > 0;
+const sumOutstandingBalance = (loanList) => loanList
+  .filter(hasOutstandingBalance)
+  .reduce((total, loan) => total + Math.round(remainingBalance(loan) * 100), 0) / 100;
 const dateText = (value) => {
   if (!value) return '—';
   const [year, month, day] = String(value).slice(0, 10).split('-');
@@ -210,9 +215,16 @@ function renderAdminLoans() {
       return normalizedName.includes(selectedFilter);
     });
   });
+  const totalOutstanding = sumOutstandingBalance(filteredLoans);
+  const outstandingSummary = document.createElement('div');
+  outstandingSummary.className = 'outstanding-summary';
+  appendText(outstandingSummary, 'span', 'outstanding-summary-label', 'Total pendiente por cobrar');
+  appendText(outstandingSummary, 'strong', 'outstanding-summary-value', money(totalOutstanding));
+  root.append(outstandingSummary);
+
   filteredLoans.sort((a, b) => {
-    const aHasBalance = a.active && Number(a.total) > Number(a.pa);
-    const bHasBalance = b.active && Number(b.total) > Number(b.pa);
+    const aHasBalance = hasOutstandingBalance(a);
+    const bHasBalance = hasOutstandingBalance(b);
     if (aHasBalance !== bHasBalance) return aHasBalance ? -1 : 1;
     return Number(b.id) - Number(a.id);
   });
@@ -224,7 +236,7 @@ function renderAdminLoans() {
   filteredLoans.forEach((loan) => {
     const card = document.createElement('article');
     card.className = 'card';
-    const remainingBalance = Math.max(0, Number(loan.total) - Number(loan.pa));
+    const balance = remainingBalance(loan);
     const header = document.createElement('div');
     header.className = 'loan-title';
     const title = document.createElement('div');
@@ -236,7 +248,7 @@ function renderAdminLoans() {
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.textContent = 'Editar';
-    if (loan.active && remainingBalance > 0) {
+    if (hasOutstandingBalance(loan)) {
       const addPayment = document.createElement('button');
       addPayment.type = 'button';
       addPayment.className = 'btn-abonar';
@@ -253,11 +265,11 @@ function renderAdminLoans() {
     header.append(actions);
     card.append(header);
 
-    if (loan.active && remainingBalance > 0) {
+    if (hasOutstandingBalance(loan)) {
       const balanceHighlight = document.createElement('div');
       balanceHighlight.className = 'admin-loan-balance';
       appendText(balanceHighlight, 'span', 'admin-loan-balance-label', 'Pendiente');
-      appendText(balanceHighlight, 'strong', 'admin-loan-balance-value', money(remainingBalance));
+      appendText(balanceHighlight, 'strong', 'admin-loan-balance-value', money(balance));
       card.append(balanceHighlight);
     }
 
@@ -364,10 +376,15 @@ function renderClientLoans() {
   const pendingLoans = [];
   const paidLoans = [];
   loans.forEach((loan) => {
-    const remaining = Math.max(0, Number(loan.total) - Number(loan.pa));
-    if (!loan.active || remaining === 0) paidLoans.push(loan);
+    if (!hasOutstandingBalance(loan)) paidLoans.push(loan);
     else pendingLoans.push(loan);
   });
+
+  const totalOutstanding = sumOutstandingBalance(pendingLoans);
+  const summary = byId('client-outstanding-total');
+  summary.replaceChildren();
+  appendText(summary, 'span', 'outstanding-summary-label', 'Total que falta por pagar');
+  appendText(summary, 'strong', 'outstanding-summary-value', money(totalOutstanding));
 
   if (!pendingLoans.length) {
     appendText(pendingRoot, 'p', 'muted', 'No tienes préstamos por pagar.');

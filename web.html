@@ -56,6 +56,16 @@
     .admin-loan-toolbar{display:flex;align-items:center;gap:12px;margin-bottom:16px}
     .admin-loan-toolbar label{margin:0;white-space:nowrap}
     .admin-loan-toolbar select{max-width:220px}
+    .loan-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+    .btn-abonar{background:#e8f4ed;border-color:#a9d2b7;color:#17663d}
+    .quick-payment-dialog{width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);border:1px solid #d8ded8;border-radius:14px;padding:22px;background:#fff;color:#20231f}
+    .quick-payment-dialog::backdrop{background:rgba(20,28,22,.55)}
+    .quick-payment-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+    .quick-payment-header h2{margin-bottom:6px}
+    .quick-payment-amount{display:grid;grid-template-columns:52px 1fr 52px;gap:10px;align-items:center;margin:16px 0}
+    .quick-payment-amount button{font-size:24px;font-weight:700;padding:8px}
+    .quick-payment-amount input{text-align:center;font-size:24px;font-weight:700}
+    .quick-payment-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
     .progress{height:7px;background:#e8ece8;border-radius:8px;overflow:hidden;margin:12px 0}
     .progress span{display:block;height:100%;background:#16815e}
     .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -190,6 +200,34 @@
         <div id="client-movements"></div>
       </section>
     </section>
+
+    <dialog class="quick-payment-dialog" id="quick-payment-dialog" aria-labelledby="quick-payment-title">
+      <form id="quick-payment-form">
+        <div class="quick-payment-header">
+          <div>
+            <h2 id="quick-payment-title">Abonar a préstamo</h2>
+            <p class="muted" id="quick-payment-loan"></p>
+          </div>
+          <button type="button" id="quick-payment-close" aria-label="Cerrar">×</button>
+        </div>
+        <p id="quick-payment-balance" class="muted"></p>
+        <label for="quick-payment-amount">Monto del abono</label>
+        <div class="quick-payment-amount">
+          <button type="button" id="quick-payment-minus" aria-label="Restar 100">−</button>
+          <input id="quick-payment-amount" type="number" min="0.01" step="0.01" required>
+          <button type="button" id="quick-payment-plus" aria-label="Sumar 100">+</button>
+        </div>
+        <label for="quick-payment-date">Fecha del pago</label>
+        <input id="quick-payment-date" type="date" required>
+        <label for="quick-payment-note">Nota (opcional)</label>
+        <input id="quick-payment-note" type="text" maxlength="500" placeholder="Ej. Abono semanal">
+        <p id="quick-payment-message" role="alert"></p>
+        <div class="quick-payment-footer">
+          <button type="button" id="quick-payment-cancel">Cancelar</button>
+          <button class="primary" type="submit">Abonar</button>
+        </div>
+      </form>
+    </dialog>
   </main>
 </body>
 </html>

@@ -46,4 +46,4 @@ La versión Express también se puede ejecutar como servicio Node.js desde Railw
 - `SUPABASE_URL`: URL del proyecto Supabase.
 - `SUPABASE_PUBLISHABLE_KEY`: clave Publishable (o usa `SUPABASE_ANON_KEY` para la clave antigua `anon`).
 
-La aplicación web usa autenticación por contraseña y RLS para que cada cliente solo reciba sus propios préstamos y movimientos. El portal de cliente omite las notas internas. Antes de importar datos reales, prueba con cuentas diferentes y confirma que la separación entre clientes funciona.
+La aplicación web usa autenticación por contraseña y RLS para que cada cliente solo reciba sus propios préstamos y movimientos. El portal de cliente omite las notas internas. En el panel administrativo, el botón **Abonar** de cada préstamo pendiente registra el pago y actualiza su saldo e historial. Antes de importar datos reales, prueba con cuentas diferentes y confirma que la separación entre clientes funciona.

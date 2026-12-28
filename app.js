@@ -7,6 +7,7 @@ let movements = [];
 let authNotice = '';
 let legacyImportData = null;
 let passwordSetupRequired = false;
+let quickPaymentLoanId = null;
 
 const byId = (id) => document.getElementById(id);
 const today = () => {
@@ -234,11 +235,21 @@ function renderAdminLoans() {
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.textContent = 'Editar';
+    const balance = Math.max(0, Number(loan.total) - Number(loan.pa));
+    if (loan.active && balance > 0) {
+      const addPayment = document.createElement('button');
+      addPayment.type = 'button';
+      addPayment.className = 'btn-abonar';
+      addPayment.textContent = 'Abonar';
+      addPayment.addEventListener('click', () => openQuickPayment(loan.id));
+      actions.append(addPayment);
+    }
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'danger';
     remove.textContent = 'Eliminar';
-    actions.append(edit, remove);
+    actions.prepend(edit);
+    actions.append(remove);
     header.append(actions);
     card.append(header);
 
@@ -486,6 +497,76 @@ async function deleteLoan(id) {
   await refreshAdminData();
 }
 
+function openQuickPayment(loanId) {
+  const loan = loans.find((item) => item.id === loanId);
+  if (!loan || !loan.active) return;
+
+  const balance = Math.max(0, Number(loan.total) - Number(loan.pa));
+  if (balance <= 0) return;
+
+  quickPaymentLoanId = loanId;
+  byId('quick-payment-loan').textContent = `${loan.name || 'Cliente'} · Préstamo #${loan.id}`;
+  byId('quick-payment-balance').textContent = `Saldo pendiente: ${money(balance)}`;
+  const amount = byId('quick-payment-amount');
+  amount.max = String(balance);
+  amount.value = String(Math.min(100, balance));
+  byId('quick-payment-date').value = today();
+  byId('quick-payment-note').value = '';
+  message(byId('quick-payment-message'), '');
+  byId('quick-payment-dialog').showModal();
+  amount.focus();
+  amount.select();
+}
+
+function adjustQuickPaymentAmount(delta) {
+  const amount = byId('quick-payment-amount');
+  const balance = Number(amount.max);
+  const current = Number(amount.value) || 0;
+  const next = Math.min(balance, Math.max(0.01, current + delta));
+  amount.value = String(Math.round(next * 100) / 100);
+}
+
+async function submitQuickPayment(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const loan = loans.find((item) => item.id === quickPaymentLoanId);
+  if (!loan || !loan.active) {
+    message(byId('quick-payment-message'), 'Este préstamo ya no está disponible para abonos.');
+    return;
+  }
+
+  const amount = Number(byId('quick-payment-amount').value);
+  const balance = Math.max(0, Number(loan.total) - Number(loan.pa));
+  if (!Number.isFinite(amount) || amount <= 0 || amount > balance) {
+    message(byId('quick-payment-message'), `Ingresa un monto mayor a cero y no mayor al saldo de ${money(balance)}.`);
+    return;
+  }
+
+  busy(form, true);
+  message(byId('quick-payment-message'), '');
+  try {
+    const { error } = await supabaseClient.rpc('register_payment', {
+      p_loan_id: loan.id,
+      p_amount: amount,
+      p_movement_date: byId('quick-payment-date').value,
+      p_note: byId('quick-payment-note').value.trim() || 'Abono registrado'
+    });
+    if (error) {
+      message(byId('quick-payment-message'), error.message || 'No se pudo registrar el abono.');
+      return;
+    }
+
+    byId('quick-payment-dialog').close();
+    quickPaymentLoanId = null;
+    setAdminMessage(`Abono de ${money(amount)} registrado para el préstamo #${loan.id}.`, 'success');
+    await refreshAdminData();
+  } catch (error) {
+    message(byId('quick-payment-message'), error.message || 'No se pudo conectar para registrar el abono.');
+  } finally {
+    busy(form, false);
+  }
+}
+
 function setAdminMessage(text, kind = 'error') {
   message(byId('admin-message'), text, kind);
 }
@@ -641,6 +722,22 @@ async function start() {
     authNotice = '';
     const { error } = await supabaseClient.auth.signOut();
     if (error) message(byId('login-message'), error.message);
+  });
+
+  byId('quick-payment-minus').addEventListener('click', () => adjustQuickPaymentAmount(-100));
+  byId('quick-payment-plus').addEventListener('click', () => adjustQuickPaymentAmount(100));
+  byId('quick-payment-form').addEventListener('submit', submitQuickPayment);
+  byId('quick-payment-close').addEventListener('click', () => byId('quick-payment-dialog').close());
+  byId('quick-payment-cancel').addEventListener('click', () => byId('quick-payment-dialog').close());
+  byId('quick-payment-dialog').addEventListener('click', (event) => {
+    if (event.target === byId('quick-payment-dialog')) {
+      byId('quick-payment-dialog').close();
+    }
+  });
+  byId('quick-payment-dialog').addEventListener('close', () => {
+    quickPaymentLoanId = null;
+    byId('quick-payment-form').reset();
+    message(byId('quick-payment-message'), '');
   });
 
   document.querySelectorAll('[data-tab]').forEach((button) => {

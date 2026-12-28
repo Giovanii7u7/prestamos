@@ -22,9 +22,14 @@ const money = (value) => new Intl.NumberFormat('es-MX', {
 }).format(Number(value) || 0);
 const remainingBalance = (loan) => Math.max(0, Number(loan.total) - Number(loan.pa));
 const hasOutstandingBalance = (loan) => Boolean(loan.active) && remainingBalance(loan) > 0;
+const isFullyCollected = (loan) => Number(loan.total) > 0 && Number(loan.pa) >= Number(loan.total);
+const earnedInterest = (loan) => Math.max(0, Number(loan.total) - Number(loan.principal));
 const sumOutstandingBalance = (loanList) => loanList
   .filter(hasOutstandingBalance)
   .reduce((total, loan) => total + Math.round(remainingBalance(loan) * 100), 0) / 100;
+const sumCollectedInterest = (loanList) => loanList
+  .filter(isFullyCollected)
+  .reduce((total, loan) => total + Math.round(earnedInterest(loan) * 100), 0) / 100;
 const dateText = (value) => {
   if (!value) return '—';
   const [year, month, day] = String(value).slice(0, 10).split('-');
@@ -200,6 +205,19 @@ function renderAdminLoans() {
   filterToolbar.append(filterLabel, filter);
   root.append(filterToolbar);
 
+  const collectedLoans = loans.filter(isFullyCollected);
+  const interestSummary = document.createElement('div');
+  interestSummary.className = 'interest-summary';
+  appendText(interestSummary, 'span', 'outstanding-summary-label', 'Intereses cobrados (préstamos liquidados)');
+  appendText(interestSummary, 'strong', 'outstanding-summary-value', money(sumCollectedInterest(loans)));
+  appendText(
+    interestSummary,
+    'span',
+    'muted',
+    `${collectedLoans.length} préstamo${collectedLoans.length === 1 ? '' : 's'} completamente pagado${collectedLoans.length === 1 ? '' : 's'}`
+  );
+  root.append(interestSummary);
+
   if (!clients.length) {
     appendText(root, 'p', 'muted', 'Aún no hay cuentas de clientes. Cuando estén creadas, asígnales el perfil "client" para poder registrar sus préstamos.');
   }
@@ -283,6 +301,9 @@ function renderAdminLoans() {
     appendText(card, 'p', 'money', `${money(loan.pa)} cobrado · ${percent}%`);
     moneyLine(card, 'Prestado', loan.principal);
     appendText(card, 'p', 'muted', `Total / interés: ${money(loan.total)} / ${loan.pct}%`);
+    if (isFullyCollected(loan)) {
+      moneyLine(card, 'Interés ganado', earnedInterest(loan));
+    }
     moneyLine(card, 'Pago semanal', loan.wp);
     appendText(card, 'p', 'muted', `Inicio: ${dateText(loan.sd)} · Semanas pagadas: ${loan.pw}/${loan.wt}`);
     appendText(card, 'p', 'muted', loan.note || '');
